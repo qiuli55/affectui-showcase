@@ -7,3 +7,4 @@ build/
 
 # 签名密钥与密码，只保留在本地
 android/keystore/
+*.idsig
