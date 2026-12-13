@@ -14,5 +14,6 @@ export default defineConfig({
     outDir: "dist",
     assetsInlineLimit: 8192,
     cssCodeSplit: false,
+    target: "es2018",
   },
 });
