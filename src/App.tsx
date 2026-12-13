@@ -7,7 +7,7 @@ const STYLE_KEY = "affectui-style";
 type Style = "clean" | "classic";
 type Filter = "all" | "fav" | Category;
 
-/** ?theme=light|dark 和 ?style=clean|classic 可以直接指定初始状态，方便分享链接 */
+/** ?theme=light|dark、?style=clean|classic、?cat=agent 可直接指定初始状态 */
 const params = new URLSearchParams(location.search);
 const paramTheme = params.get("theme");
 const paramStyle = params.get("style");
@@ -32,6 +32,19 @@ function usePersistent<T>(key: string, initial: T) {
   useEffect(() => write(key, value), [key, value]);
   return [value, setValue] as const;
 }
+function systemDark() {
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return true;
+  }
+}
+function initialDark() {
+  if (paramTheme === "light") return false;
+  if (paramTheme === "dark") return true;
+  const stored = read<boolean | null>(THEME_KEY, null);
+  return stored === null ? systemDark() : stored;
+}
 
 async function copyText(text: string) {
   try {
@@ -50,22 +63,32 @@ async function copyText(text: string) {
   }
 }
 
-/* ---------- 图标 ---------- */
-const paths: Record<string, ReactNode> = {
-  search: <path d="M11 4a7 7 0 0 1 5.2 11.7l4 4-1.1 1.1-4-4A7 7 0 1 1 11 4Zm0 1.6a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 0 0 0-10.8Z" />,
-  heart: <path d="M12 20.3 4.9 13a4.6 4.6 0 0 1 0-6.5 4.5 4.5 0 0 1 6.4 0l.7.7.7-.7a4.5 4.5 0 0 1 6.4 0 4.6 4.6 0 0 1 0 6.5Z" />,
-  sun: <path d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0 1.6c.4 0 .8.3.8.8v2.1a.8.8 0 0 1-1.6 0v-2.1c0-.5.4-.8.8-.8Zm0-13.9c-.4 0-.8-.3-.8-.8V1.8a.8.8 0 0 1 1.6 0v2.1c0 .5-.4.8-.8.8ZM5.5 18.6a.8.8 0 0 1-1.1-1.1l1.5-1.5a.8.8 0 1 1 1.1 1.1ZM18.1 6a.8.8 0 0 1-1.1-1.1l1.5-1.5a.8.8 0 1 1 1.1 1.1ZM4.4 11.2a.8.8 0 0 1 0 1.6H2.3a.8.8 0 0 1 0-1.6Zm17.3 0a.8.8 0 0 1 0 1.6h-2.1a.8.8 0 0 1 0-1.6ZM5.9 4.4a.8.8 0 0 1 1.1 1.1L5.5 7a.8.8 0 0 1-1.1-1.1Z" />,
-  moon: <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5 8.5 8.5 0 1 0 20.5 14.6Z" />,
-  code: <path d="m8.5 7.5-5 4.5 5 4.5 1.1-1.2L5.7 12l3.9-3.3Zm7 0-1.1 1.2 3.9 3.3-3.9 3.3 1.1 1.2 5-4.5ZM13.7 5.6l-4 13 1.6.5 4-13Z" />,
-  copy: <path d="M8 7.5A2.5 2.5 0 0 1 10.5 5h5A2.5 2.5 0 0 1 18 7.5v5a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 8 12.5Zm1.6 0v5a.9.9 0 0 0 .9.9h5a.9.9 0 0 0 .9-.9v-5a.9.9 0 0 0-.9-.9h-5a.9.9 0 0 0-.9.9ZM6 9.5H4.5v9a1 1 0 0 0 1 1h9V18h-8a.5.5 0 0 1-.5-.5Z" />,
-  check: <path d="m9.3 16.2-4.6-4.6 1.1-1.1 3.5 3.5 8.3-8.3 1.1 1.1Z" />,
-  close: <path d="M6.4 5.3 12 10.9l5.6-5.6 1.1 1.1L13.1 12l5.6 5.6-1.1 1.1L12 13.1l-5.6 5.6-1.1-1.1L10.9 12 5.3 6.4Z" />,
-  chevron: <path d="m7 9.5 5 5 5-5-1.1-1.1L12 12.3 8.1 8.4Z" />,
+/* ---------- 图标（1.6px 线宽，统一视觉） ---------- */
+const iconPaths: Record<string, ReactNode> = {
+  search: <><circle cx="11" cy="11" r="6.2" /><path d="m15.6 15.6 4.1 4.1" /></>,
+  bookmark: <path d="M7 4.8c0-.99.8-1.8 1.8-1.8h6.4c1 0 1.8.81 1.8 1.8V20l-5-3.4L7 20V4.8Z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.6v2M12 19.4v2M21.4 12h-2M4.6 12h-2M18.6 5.4l-1.4 1.4M6.8 17.2l-1.4 1.4M18.6 18.6l-1.4-1.4M6.8 6.8 5.4 5.4" /></>,
+  moon: <path d="M20 12.3A8.1 8.1 0 0 1 11.7 4a8.1 8.1 0 1 0 8.3 8.3Z" />,
+  code: <><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4" /></>,
+  copy: <><rect x="9" y="9" width="10" height="10" rx="2" /><path d="M5 15V6a1 1 0 0 1 1-1h9" /></>,
+  check: <path d="m5 12.5 4.2 4.2L19 6.7" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  arrow: <path d="M7 17 17 7M8.5 7H17v8.5" />,
 };
-function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {
+function Icon({ name, size = 18, filled = false }: { name: keyof typeof iconPaths; size?: number; filled?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {paths[name]}
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {iconPaths[name]}
     </svg>
   );
 }
@@ -77,33 +100,56 @@ function Preview({ slug, style }: { slug: string; style: Style }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => setNear(entry.isIntersecting),
-      { rootMargin: "700px 0px" },
-    );
+    const io = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "700px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
   const Demo = demoFor(slug, style);
   return (
     <div className="preview" ref={ref}>
-      {near && Demo ? (
-        <Demo key={style} />
-      ) : (
-        <div className="preview-ph" aria-hidden="true" />
-      )}
+      {near && Demo ? <Demo key={style} /> : <div className="preview-ph" aria-hidden="true" />}
     </div>
   );
 }
 
-/* ---------- 组件卡片 ---------- */
-function Card({ item, style, fav, onFav }: { item: Item; style: Style; fav: boolean; onFav: () => void }) {
-  const [code, setCode] = useState(false);
+/* ---------- 代码抽屉 ---------- */
+type SheetState = { item: Item; style: Style } | null;
+
+function CodeSheet({ state, onClose }: { state: SheetState; onClose: () => void }) {
   const [copied, setCopied] = useState<"cmd" | "import" | null>(null);
-  const classic = hasClassic(item.slug);
-  const variant = style === "classic" && classic ? "" : classic ? "-clean" : "";
-  const cmd = `npx shadcn@latest add https://www.affectui.com/r/${item.slug}${variant}.json`;
-  const imp = `import { ${item.en.replace(/\s+/g, "")} } from "@/components/ui/${item.slug}${variant}"`;
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const item = state?.item;
+  const classic = item ? hasClassic(item.slug) : false;
+  const variant = state?.style === "classic" && classic ? "" : classic ? "-clean" : "";
+  const cmd = item ? `npx shadcn@latest add https://www.affectui.com/r/${item.slug}${variant}.json` : "";
+  const imp = item ? `import { ${item.en.replace(/\s+/g, "")} } from "@/components/ui/${item.slug}${variant}"` : "";
+
+  useEffect(() => {
+    if (!state) return;
+    closeRef.current?.focus();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    let stillOpen = true;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    const onPop = () => {
+      stillOpen = false;
+      onClose();
+    };
+    history.pushState({ sheet: true }, "");
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", onPop);
+      // 由系统返回键关闭时，历史已经回退过，不能再退一次
+      if (stillOpen) history.back();
+    };
+  }, [state, onClose]);
+
+  if (!state || !item) return null;
 
   const copy = async (which: "cmd" | "import") => {
     if (await copyText(which === "cmd" ? cmd : imp)) {
@@ -113,58 +159,92 @@ function Card({ item, style, fav, onFav }: { item: Item; style: Style; fav: bool
   };
 
   return (
+    <div className="sheet-layer">
+      <div className="scrim" onClick={onClose} aria-hidden="true" />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${item.zh} 的代码`}>
+        <div className="grabber" />
+        <div className="sheet-head">
+          <div>
+            <h3>{item.zh}</h3>
+            <p>
+              {item.en} · {state.style === "classic" && classic ? "Classic" : "Clean"} 风格
+            </p>
+          </div>
+          <button ref={closeRef} className="sheet-close" onClick={onClose} aria-label="关闭">
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+
+        <p className="sheet-label">安装</p>
+        <div className="cmd">
+          <code>{cmd}</code>
+          <button className="copy" onClick={() => copy("cmd")} aria-label="复制安装命令">
+            <Icon name={copied === "cmd" ? "check" : "copy"} size={15} />
+          </button>
+        </div>
+
+        <p className="sheet-label">导入</p>
+        <div className="cmd">
+          <code>{imp}</code>
+          <button className="copy" onClick={() => copy("import")} aria-label="复制导入语句">
+            <Icon name={copied === "import" ? "check" : "copy"} size={15} />
+          </button>
+        </div>
+
+        <a className="sheet-link" href={`https://www.affectui.com/components/${item.slug}`} target="_blank" rel="noreferrer">
+          在官网查看文档 <Icon name="arrow" size={13} />
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function Tab({ on, onClick, children }: { on: boolean; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; children: ReactNode }) {
+  return (
+    <button className={`tab ${on ? "on" : ""}`} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** 点分类时把它滚到可视中间，避免选中项藏在屏幕外 */
+function onTab(pick: () => void) {
+  return (e: React.MouseEvent<HTMLButtonElement>) => {
+    pick();
+    e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  };
+}
+
+/* ---------- 组件卡片 ---------- */
+function Card({ item, style, fav, onFav, onCode }: { item: Item; style: Style; fav: boolean; onFav: () => void; onCode: () => void }) {
+  return (
     <article className="card" id={item.slug}>
-      <div className="card-head">
-        <div className="card-title">
-          <h3>{item.zh}</h3>
-          <span className="card-en">
-            {item.en}
-            {classic && <i className={`style-dot ${style}`} title={style === "classic" ? "Classic 风格" : "Clean 风格"} />}
-          </span>
-        </div>
-        <button className={`icon-btn fav ${fav ? "on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? "取消收藏" : "收藏"}>
-          <Icon name="heart" size={20} />
-        </button>
-      </div>
-
       <Preview slug={item.slug} style={style} />
-
-      <p className="card-desc">{item.desc}</p>
-
-      <div className="card-foot">
-        <span className="card-cat">{CATS.find((c) => c.id === item.cat)?.label}</span>
-        <span className="card-slug">{item.slug}</span>
-        <button className={`link-btn ${code ? "open" : ""}`} onClick={() => setCode((v) => !v)} aria-expanded={code}>
-          <Icon name="code" size={16} /> 代码
-          <Icon name="chevron" size={14} />
-        </button>
-      </div>
-
-      {code && (
-        <div className="code-panel">
-          <div className="code-row">
-            <code>{cmd}</code>
-            <button className="copy-btn" onClick={() => copy("cmd")} aria-label="复制安装命令">
-              <Icon name={copied === "cmd" ? "check" : "copy"} size={16} />
-            </button>
+      <div className="card-body">
+        <div className="card-title-row">
+          <div style={{ minWidth: 0 }}>
+            <h3>{item.zh}</h3>
+            <span className="card-en">{item.en}</span>
           </div>
-          <div className="code-row">
-            <code>{imp}</code>
-            <button className="copy-btn" onClick={() => copy("import")} aria-label="复制导入语句">
-              <Icon name={copied === "import" ? "check" : "copy"} size={16} />
-            </button>
-          </div>
-          <a className="code-link" href={`https://www.affectui.com/components/${item.slug}`} target="_blank" rel="noreferrer">
-            在官网查看文档 ↗
-          </a>
+          <button className={`bookmark ${fav ? "on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? "取消收藏" : "收藏"}>
+            <Icon name="bookmark" size={18} filled={fav} />
+          </button>
         </div>
-      )}
+        <p className="card-desc">{item.desc}</p>
+        <div className="card-meta">
+          <span className="tag">{CATS.find((c) => c.id === item.cat)?.label}</span>
+          <span className="slug">{item.slug}</span>
+          <button className="code-btn" onClick={onCode} aria-haspopup="dialog">
+            <Icon name="code" size={14} /> 代码
+          </button>
+        </div>
+      </div>
     </article>
   );
 }
 
 export default function App() {
-  const [dark, setDark] = usePersistent<boolean>(THEME_KEY, paramTheme === "light" ? false : true);
+  const [dark, setDark] = usePersistent<boolean>(THEME_KEY, initialDark());
   const [style, setStyle] = usePersistent<Style>(STYLE_KEY, paramStyle === "classic" ? "classic" : "clean");
   const [favs, setFavs] = usePersistent<string[]>(FAV_KEY, []);
   const [filter, setFilter] = useState<Filter>(() => {
@@ -173,11 +253,16 @@ export default function App() {
     return CATS.some((x) => x.id === c) ? (c as Category) : "all";
   });
   const [q, setQ] = useState("");
+  const [sheet, setSheet] = useState<SheetState>(() => {
+    const slug = params.get("sheet");
+    const item = slug ? ITEMS.find((it) => it.slug === slug) : undefined;
+    return item ? { item, style: paramStyle === "classic" ? "classic" : "clean" } : null;
+  });
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     const meta = document.querySelector('meta[name="theme-color"]');
-    meta?.setAttribute("content", dark ? "#0b0c0f" : "#f6f7f8");
+    meta?.setAttribute("content", dark ? "#08080a" : "#fafafa");
     (window as any).Android?.setBars?.(!dark);
   }, [dark]);
 
@@ -185,6 +270,8 @@ export default function App() {
     (slug: string) => setFavs((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug])),
     [setFavs],
   );
+
+  const closeSheet = useCallback(() => setSheet(null), []);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -201,48 +288,45 @@ export default function App() {
       <header className="top">
         <div className="brand-row">
           <div className="brand">
-            <svg className="logo" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true">
-              <circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="5" />
-              <circle cx="32" cy="32" r="4.5" fill="currentColor" />
+            <svg className="mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="5">
+              <circle cx="32" cy="32" r="15" />
+              <circle cx="32" cy="32" r="4" fill="currentColor" stroke="none" />
             </svg>
             <div>
               <h1>affectUI</h1>
-              <p>{ITEMS.length} 个免费组件 · 手机预览</p>
+              <span className="eyebrow">Component Library · 离线预览</span>
             </div>
           </div>
           <button className="icon-btn" onClick={() => setDark((d) => !d)} aria-label={dark ? "切换到浅色" : "切换到深色"}>
-            <Icon name={dark ? "sun" : "moon"} />
+            <Icon name={dark ? "sun" : "moon"} size={18} />
           </button>
         </div>
 
-        <nav className="chips" aria-label="分类">
-          <button className={`chip ${filter === "all" ? "on" : ""}`} onClick={() => setFilter("all")}>
-            全部
-          </button>
-          <button className={`chip ${filter === "fav" ? "on" : ""}`} onClick={() => setFilter("fav")}>
-            收藏{favs.length ? ` ${favs.length}` : ""}
-          </button>
-          {CATS.map((c) => (
-            <button key={c.id} className={`chip ${filter === c.id ? "on" : ""}`} onClick={() => setFilter(c.id)}>
-              {c.label}
-            </button>
-          ))}
-        </nav>
-      </header>
-
-      <section className="controls">
         <label className="search">
-          <Icon name="search" size={18} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索组件，如「审批」「dialog」「loading」" aria-label="搜索组件" />
+          <Icon name="search" size={16} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索组件、标签或描述" aria-label="搜索组件" />
           {q && (
-            <button className="icon-btn sm" onClick={() => setQ("")} aria-label="清空搜索">
-              <Icon name="close" size={16} />
+            <button className="clear" onClick={() => setQ("")} aria-label="清空搜索">
+              <Icon name="close" size={12} />
             </button>
           )}
         </label>
 
-        <div className="controls-row">
-          <div className="seg" role="radiogroup" aria-label="风格">
+        <div className="tabs-wrap">
+          <nav className="tabs" aria-label="分类">
+            <Tab on={filter === "all"} onClick={onTab(() => setFilter("all"))}>
+              全部
+            </Tab>
+            <Tab on={filter === "fav"} onClick={onTab(() => setFilter("fav"))}>
+              收藏{favs.length ? ` ${favs.length}` : ""}
+            </Tab>
+            {CATS.map((c) => (
+              <Tab key={c.id} on={filter === c.id} onClick={onTab(() => setFilter(c.id))}>
+                {c.label}
+              </Tab>
+            ))}
+          </nav>
+          <div className="style-seg" role="radiogroup" aria-label="风格">
             <button className={style === "clean" ? "on" : ""} onClick={() => setStyle("clean")} role="radio" aria-checked={style === "clean"}>
               Clean
             </button>
@@ -250,14 +334,20 @@ export default function App() {
               Classic
             </button>
           </div>
-          <span className="count">{filtered.length} 项</span>
         </div>
-      </section>
+      </header>
 
       <main className="list">
+        {q.trim() && <p className="result-line">找到 {filtered.length} 个结果</p>}
+
         {filtered.length === 0 && (
           <div className="empty">
-            <p>{filter === "fav" && !q ? "还没有收藏。点亮卡片右上角的爱心，喜欢的组件就会出现在这里。" : `没有找到「${q}」`}</p>
+            <Icon name="bookmark" size={28} />
+            <p>
+              {filter === "fav" && !q
+                ? "还没有收藏。点卡片右上角的书签，喜欢的组件会收在这里。"
+                : `没有找到「${q}」`}
+            </p>
             <button
               className="btn"
               onClick={() => {
@@ -265,26 +355,39 @@ export default function App() {
                 setFilter("all");
               }}
             >
-              查看全部
+              查看全部组件
             </button>
           </div>
         )}
+
         {filtered.map((it) => (
-          <Card key={it.slug} item={it} style={style} fav={favs.includes(it.slug)} onFav={() => toggleFav(it.slug)} />
+          <Card
+            key={it.slug}
+            item={it}
+            style={style}
+            fav={favs.includes(it.slug)}
+            onFav={() => toggleFav(it.slug)}
+            onCode={() => setSheet({ item: it, style })}
+          />
         ))}
+
         <footer className="foot">
           <p>affectUI · MIT 开源 · 作者 Florian Höller</p>
           <p>
             <a href="https://github.com/flohoeller/affectui" target="_blank" rel="noreferrer">
-              GitHub 仓库
+              GitHub
             </a>
             {" · "}
             <a href="https://www.affectui.com" target="_blank" rel="noreferrer">
               官网
             </a>
+            {" · "}
+            {ITEMS.length} 个免费组件
           </p>
         </footer>
       </main>
+
+      <CodeSheet state={sheet} onClose={closeSheet} />
     </>
   );
 }
