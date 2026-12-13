@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+*.apk
+*.log
+.DS_Store
+
+# 签名密钥与密码，只保留在本地
+android/keystore/
